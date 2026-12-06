@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+﻿import { Rol } from '../common/enums/rol.enum';
+import { Evento } from '../eventos/entities/evento.entity';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { EstadoReserva } from '../common/enums/estado-reserva.enum';
@@ -25,7 +27,7 @@ export class ReservasService {
 
     if (!evento.activo) {
       throw new BadRequestException(
-        'El evento no está disponible para reservas',
+        'El evento no estÃ¡ disponible para reservas',
       );
     }
 
@@ -51,6 +53,42 @@ export class ReservasService {
     return this.reservaRepository.save(reserva);
   }
 
+  async cancelar(id: number, usuarioId: number, rol: Rol): Promise<Reserva> {
+    return this.reservaRepository.manager.transaction(async (manager) => {
+      const repo = manager.getRepository(Reserva);
+
+      const reserva = await repo
+        .createQueryBuilder('reserva')
+        .innerJoinAndSelect('reserva.usuario', 'usuario')
+        .innerJoinAndSelect('reserva.evento', 'evento')
+        .where('reserva.id = :id', { id })
+        .setLock('pessimistic_write')
+        .getOne();
+
+      if (!reserva) {
+        throw new NotFoundException('Reserva no encontrada');
+      }
+
+      if (reserva.usuario.id !== usuarioId && rol !== Rol.ADMIN) {
+        throw new ForbiddenException('No tienes permiso para cancelar esta reserva');
+      }
+
+      if (reserva.estado === EstadoReserva.CANCELADA) {
+        throw new BadRequestException('La reserva ya fue cancelada');
+      }
+
+      await manager.getRepository(Evento).increment(
+        { id: reserva.evento.id },
+        'cupos',
+        reserva.cantidadPersonas,
+      );
+
+      reserva.evento.cupos += reserva.cantidadPersonas;
+      reserva.estado = EstadoReserva.CANCELADA;
+
+      return repo.save(reserva);
+    });
+  }
   async findAll(): Promise<Reserva[]> {
     return this.reservaRepository.find({
       relations: { usuario: true, evento: true },
@@ -58,3 +96,4 @@ export class ReservasService {
     });
   }
 }
+
