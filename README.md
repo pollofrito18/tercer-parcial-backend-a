@@ -66,7 +66,7 @@ erDiagram
 Crea un archivo `.env` en la raíz del proyecto (puedes guiarte con `.env.example`) con las siguientes variables:
 
 ```env
-PORT=3000
+PORT=3000 # Render la define automaticamente; no agregarla en sus variables
 
 # Base de datos MySQL
 DB_HOST=localhost
@@ -74,11 +74,13 @@ DB_PORT=3306
 DB_USERNAME=root
 DB_PASSWORD=
 DB_NAME=parcial_eventos_db
-DB_SYNC=
-DB_LOGGING=
+DB_SSL=false
+DB_SSL_CA=
+DB_SYNC=false
+DB_LOGGING=false
 
 # Autenticación JWT
-JWT_SECRET=cambia_esta_clave_secreta_en_produccion
+JWT_SECRET=
 JWT_EXPIRES_IN=1h
 
 # Semilla de administrador inicial
@@ -88,6 +90,22 @@ ADMIN_PASSWORD=
 ```
 
 > Al iniciar la aplicación, si no existe ningún usuario con rol `ADMIN`, se creará automáticamente el administrador inicial usando `ADMIN_NOMBRE`, `ADMIN_EMAIL` y `ADMIN_PASSWORD` para que puedas iniciar sesión en `POST /api/auth/login`.
+
+Genera un valor aleatorio y privado para `JWT_SECRET` (por ejemplo, con un
+generador criptográfico); no reutilices una clave de ejemplo ni la subas al
+repositorio.
+
+En Render, configura `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` y
+`DB_NAME` con los datos de conexión **públicos** de Railway (TCP Proxy), ya que
+Render no puede usar el dominio privado de Railway. Configura también
+`JWT_SECRET`, `JWT_EXPIRES_IN`, `ADMIN_NOMBRE`, `ADMIN_EMAIL` y
+`ADMIN_PASSWORD`; activa `DB_SSL=true` y `DB_SSL_CA` con el certificado CA
+codificado en Base64 para el TCP público de Railway. No incluyas `PORT`, porque
+Render la proporciona.
+
+Para crear las tablas iniciales, inicia una vez con `DB_SYNC=true`. Cuando el
+arranque haya terminado correctamente, cambia `DB_SYNC=false` y vuelve a
+desplegar. No dejes la sincronización automática habilitada en producción.
 
 ---
 
